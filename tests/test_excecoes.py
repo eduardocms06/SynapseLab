@@ -6,7 +6,8 @@ from src.excecoes import (
     ModeloNaoTreinadoError,
     DadoInvalidoError,
     PersistenciaError,
-    HiperparametroInvalidoError
+    HiperparametroInvalidoError,
+    ConcorrenciaError
 )
 
 
@@ -39,6 +40,11 @@ class TestExcecoes(unittest.TestCase):
     def test_hiperparametro_invalido(self):
         self.assertTrue(
             issubclass(HiperparametroInvalidoError, SynapseLabError)
+        )
+
+    def test_concorrencia(self):
+        self.assertTrue(
+            issubclass(ConcorrenciaError, SynapseLabError)
         )
 
 
