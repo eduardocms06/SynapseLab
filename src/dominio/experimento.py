@@ -13,11 +13,14 @@ from src.servicos.concorrencia import (
 )
 from src.servicos.sessao import SessaoTreinamento
 from src.servicos.classificador_knn import ClassificadorKNN
+from src.servicos.metricas import Metrica
 
 
+# Classe central que coordena modelos, avaliacoes e notificacoes.
 class Experimento:
     """Coordena Dataset, modelos, avaliador, historico e persistencia."""
 
+    # Inicializa os componentes e os dados usados pelo experimento.
     def __init__(self, titulo="Experimento", dataset=None, transformador=None,
                  *, X_treino=None, y_treino=None, X_teste=None, y_teste=None,
                  valores_k=(1, 3, 5)):
@@ -28,12 +31,16 @@ class Experimento:
         self.__historico = HistoricoExecucao()
         self.__avaliador = AvaliadorConcorrente()
         self.__tempo_total = None
+        # Compartilha configuracoes e prepara o controle seguro dos observadores.
         self.__configuracao = ConfiguracaoGlobal()
         self.__observadores = []
         self.__trava_observadores = threading.Lock()
         self.__parada = threading.Event()
+        # Mantem o mesmo conjunto treino/teste nas comparacoes sequencial e concorrente.
+        self.__dados_divididos = None
         self.__modo_legado = X_treino is not None
 
+        # Mantem compatibilidade com a execucao antiga baseada em vetores e KNN.
         if self.__modo_legado:
             if not X_treino or not X_teste:
                 raise ValueError("Os conjuntos nao podem estar vazios.")
@@ -49,6 +56,7 @@ class Experimento:
         elif dataset is None:
             raise ValueError("Informe um Dataset para o experimento.")
 
+    # Disponibiliza informacoes do experimento sem expor os atributos privados.
     @property
     def titulo(self):
         return self.__titulo
@@ -65,6 +73,7 @@ class Experimento:
     def modelos(self):
         return self.__modelos.copy()
 
+    # Cadastra um observador, evitando repeticoes e acessos concorrentes.
     def inscrever(self, observador):
         """Inscreve um observador sem duplicar a mesma instancia."""
         if not isinstance(observador, IObservadorTreino):
@@ -75,6 +84,7 @@ class Experimento:
             self.__observadores.append(observador)
             return True
 
+    # Remove um observador inscrito de forma segura.
     def remover(self, observador):
         """Remove um observador previamente inscrito."""
         with self.__trava_observadores:
@@ -83,6 +93,7 @@ class Experimento:
             self.__observadores.remove(observador)
             return True
 
+    # Envia o evento para cada observador e recolhe pedidos de parada.
     def notificar(self, evento):
         """Avisa os observadores fora do Lock e recolhe pedidos de parada."""
         mensagem = {"titulo": self.__titulo, **evento}
@@ -93,23 +104,30 @@ class Experimento:
             if observador.parada_solicitada:
                 self.__parada.set()
 
+    # Informa se algum observador solicitou a parada antecipada.
     @property
     def parada_solicitada(self):
         return self.__parada.is_set()
 
+    # Comunica o encerramento e informa se houve parada antecipada.
     def _notificar_fim(self):
         if self.__parada.is_set():
             self.notificar({"tipo": "parada_antecipada", "total_resultados": len(self.__historico)})
         self.notificar({"tipo": "fim_experimento", "total_resultados": len(self.__historico),
                         "tempo_total": self.__tempo_total})
 
+    # Aceita apenas modelos com metodos de treinamento e previsao.
     def adicionar_modelo(self, modelo):
         if not callable(getattr(modelo, "treinar", None)) or not callable(getattr(modelo, "prever", None)):
             raise TypeError("O modelo precisa ter treinar(X, y) e prever(X).")
         self.__modelos.append(modelo)
 
+    # Conserva a divisao obtida do Dataset para comparacoes justas entre execucoes.
     def _dados_para_avaliacao(self):
-        treino, teste = dividir_dataset(self.__dataset)
+        if self.__dados_divididos is None:
+            self.__dados_divididos = dividir_dataset(self.__dataset)
+        treino, teste = deepcopy(self.__dados_divididos)
+        # Ajusta uma copia do transformador no treino e a aplica ao teste.
         if self.__transformador is not None:
             transformador = deepcopy(self.__transformador)
             X_treino = transformador.ajustar_e_transformar(treino[0])
@@ -118,14 +136,21 @@ class Experimento:
             teste = X_teste, teste[1]
         return treino, teste
 
+    # Permite pedir uma nova divisao quando o Dataset ou a estrategia mudar.
+    def redefinir_divisao(self):
+        self.__dados_divididos = None
+
+    # Organiza a avaliacao, escolhendo o modo sequencial ou concorrente.
     def _avaliar(self, concorrente):
         if self.__modo_legado:
             raise RuntimeError("Use executar() para experimentos no formato antigo.")
         if not self.__modelos:
             raise ValueError("Adicione ao menos um modelo antes de executar.")
+        # Limpa resultados e sinais de parada antes de cada execucao.
         self.__historico = HistoricoExecucao()
         self.__tempo_total = None
         self.__parada.clear()
+        # Notifica o inicio, prepara os dados e executa os modelos na sessao.
         try:
             self.notificar({"tipo": "inicio_experimento"})
             dados = self._dados_para_avaliacao()
@@ -140,27 +165,42 @@ class Experimento:
             self.__tempo_total = sessao.tempo_total
             self._notificar_fim()
             return self.__historico
+        # Comunica falhas aos observadores e repassa a excecao.
         except Exception as erro:
             self.notificar({"tipo": "erro_experimento", "erro": str(erro)})
             raise
 
+    # Oferece a avaliacao sequencial e a concorrente como opcoes publicas.
     def executar_avaliacao_sequencial(self):
         return self._avaliar(concorrente=False)
 
     def executar_avaliacao_concorrente(self):
         return self._avaliar(concorrente=True)
 
+    # Converte resultados modernos e legados para um relatorio JSON uniforme.
     def gerar_relatorio_final(self):
-        """Gera texto JSON com os resultados armazenados."""
-        melhor = self.__historico.melhor_resultado
+        """Gera texto JSON a partir de objetos ResultadoExecucao ou dicts antigos."""
+        registros = self.__historico.registros
+        resultados = [r.para_dict() if hasattr(r, "para_dict") else r.copy()
+                      for r in registros]
+        # Preserva o desempate por menor K no modo antigo.
+        if self.__modo_legado and resultados:
+            melhor = max(resultados, key=lambda r: (r["acuracia"], -r["k"]))
+        else:
+            melhor = self.__historico.melhor_resultado
+            if hasattr(melhor, "para_dict"):
+                melhor = melhor.para_dict()
+            elif isinstance(melhor, dict):
+                melhor = melhor.copy()
         dados = {
             "titulo": self.__titulo,
-            "resultados": [r.para_dict() for r in self.__historico.registros],
-            "melhor_modelo": melhor.para_dict() if melhor else None,
+            "resultados": resultados,
+            "melhor_modelo": melhor,
             "tempo_total": self.__tempo_total,
         }
         return json.dumps(dados, ensure_ascii=False, indent=4)
 
+    # Mantem a entrada antiga da aplicacao funcionando junto com a nova.
     def executar(self):
         if not self.__modo_legado:
             self.executar_avaliacao_concorrente()
@@ -168,13 +208,15 @@ class Experimento:
 
         X_treino, y_treino, X_teste, y_teste, valores_k = self.__dados_legados
 
+        # Avalia um valor de K no classificador e calcula sua acuracia.
         def avaliar_k(k):
             modelo = ClassificadorKNN(k=k)
             modelo.treinar(X_treino, y_treino)
             previsoes = modelo.prever(X_teste)
-            acuracia = sum(a == b for a, b in zip(previsoes, y_teste)) / len(y_teste)
+            acuracia = Metrica.calcular_acuracia(y_teste, previsoes)
             return {"modelo": "KNN", "k": k, "acuracia": acuracia}
 
+        # Reinicia o historico e executa os valores de K com controle de sessao.
         self.__parada.clear()
         self.__tempo_total = None
         self.__historico = HistoricoExecucao()
@@ -191,8 +233,9 @@ class Experimento:
                     max_workers=self.__avaliador.max_workers,
                 )
             self.__tempo_total = sessao.tempo_total
+            # Ordena os resultados e seleciona o melhor K no modo antigo.
             resultados = sorted(self.__historico.obter_resultados(), key=lambda r: r["k"])
-            melhor = max(resultados, key=lambda r: (r["acuracia"], -r["k"]))
+            melhor = max(resultados, key=lambda r: (r["acuracia"], -r["k"])) if resultados else None
             self._notificar_fim()
             return {"resultados": resultados, "melhor_modelo": melhor,
                     "tempo_total": self.__tempo_total}
@@ -200,9 +243,11 @@ class Experimento:
             self.notificar({"tipo": "erro_experimento", "erro": str(erro)})
             raise
 
+    # Salva o relatorio nos formatos JSON e CSV.
     def salvar_relatorios(self, relatorio=None):
         if relatorio is None:
             relatorio = json.loads(self.gerar_relatorio_final())
+        # Usa a pasta de saida definida na configuracao global.
         diretorio = Path(self.__configuracao.diretorio_saida)
         PersistenciaJSON().salvar(relatorio, diretorio / "relatorio_experimento.json")
         PersistenciaCSV().salvar(relatorio["resultados"],
