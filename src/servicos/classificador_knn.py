@@ -56,7 +56,7 @@ class ClassificadorKNN(ModeloBase):
         resultados = []
         for amostras in x:                                                          #Pega as amostras em X para fazer os cálculos necessários de previsão da IA
             
-            if len(amostras) != len(self.__x_treino):
+            if len(amostras) != len(self.__x_treino[0]):
                 raise DimensoesIncompativeisError(f"O tamanho das dimensões não são equivalentes")
             
             lista_de_pares = []
