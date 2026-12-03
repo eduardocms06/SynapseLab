@@ -112,22 +112,32 @@ class ModeloBase(IModelo):
             ) from erro
     #Verifica se os dados estão corretos, se o tamanho de X e y são iguais.
     def _validar_dados_treino(self, X: list[list[float]], y: list[Any]):
-        try: 
-            qtd_X = len(X)
+        qtd_features = self._validar_matriz(X, "X")
+        try:
             qtd_y = len(y)
         except TypeError as erro:
             raise DadoInvalidoError(
-                f" Os valores passados em 'X' e 'y' devem ser sequências válidas"
+                "Os valores passados em 'y' devem ser uma sequência válida."
             ) from erro
-            
-        if qtd_X == 0 or qtd_y == 0:
+
+        if qtd_y == 0:
             raise DadoInvalidoError(
-                "Os dados de treino 'X' e 'y' não podem estar vazios."
+                "Os dados de treino 'y' não podem estar vazios."
             )
-            
-        if qtd_X != qtd_y:
+
+        if len(X) != qtd_y:
             raise DimensoesIncompativeisError(
-                f"Os vetores informados são imcompatíveis {len(X)} é diferente de {len(y)}"
+                f"Os vetores informados são incompatíveis: {len(X)} amostras em 'X' é diferente de {qtd_y} rótulos em 'y'."
+            )
+
+        self._n_features = qtd_features
+    def _validar_dados_predicao(self, x: list[list[float]]) -> None:
+        qtd_features = self._validar_matriz(x, "x")
+
+        if self._n_features is not None and qtd_features != self._n_features:
+            raise DimensoesIncompativeisError(
+                f"Dimensões incompatíveis na predição: o modelo espera {self._n_features} atributos, "
+                f"mas recebeu {qtd_features}."
             )
     
     #O raise ValueError é somente temporário até a criação das Exceções.
