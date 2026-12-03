@@ -44,14 +44,72 @@ class ModeloBase(IModelo):
         #Retorna o nome definido na instanciação do __init__ de modeloBase
         return self._nome
     
+    def _validar_matriz(self, matriz: list[list[float]], nome_parametro: str) -> int:
+        if isinstance(matriz, (str)):
+            raise DadoInvalidoError(
+                f"O parâmetro '{nome_parametro}' deve ser uma matriz de amostras, não uma string"
+            )
+
+        try:
+            qtd_amostras = len(matriz)
+        except TypeError as erro:
+            raise DadoInvalidoError(
+                f"Os valores passados em '{nome_parametro}' devem ser uma sequência válida."
+            ) from erro
+
+        if qtd_amostras == 0:
+            raise DadoInvalidoError(
+                f"Os dados em '{nome_parametro}' não podem estar vazios."
+            )
+
+        qtd_features = 0
+        for i, amostra in enumerate(matriz):
+            if isinstance(amostra, (str, bytes)):
+                raise DadoInvalidoError(
+                    f"A amostra no índice {i} de '{nome_parametro}' deve ser uma sequência numérica."
+                )
+
+            try:
+                qtd_colunas = len(amostra)
+            except TypeError as erro:
+                raise DadoInvalidoError(
+                    f"A amostra no índice {i} de '{nome_parametro}' deve ser uma sequência válida."
+                ) from erro
+
+            if qtd_colunas == 0:
+                raise DadoInvalidoError(
+                    f"A amostra no índice {i} de '{nome_parametro}' não pode estar vazia."
+                )
+
+            if i == 0:
+                qtd_features = qtd_colunas
+            elif qtd_colunas != qtd_features:
+                raise DimensoesIncompativeisError(
+                    f"Dimensões incompatíveis em '{nome_parametro}': a amostra {i} possui {qtd_colunas} colunas, "
+                    f"mas o esperado são {qtd_features}."
+                )
+
+            for j, valor in enumerate(amostra):
+                if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+                    raise DadoInvalidoError(
+                        f"Valor inválido em '{nome_parametro}[{i}][{j}]': '{valor}'. "
+                        f"Todos os atributos devem ser numéricos."
+                    )
+
+        return qtd_features
+    
     #Decidir alterar _votar_majoritário para ModeloBase, pois mais de um modelo utiliza esse método, facilitando assim a sua utilização
     def _votar_majoritario(self, lista: list[Any]) -> Any:
         if not lista:
             raise DadoInvalidoError(
                 f"A lista, '{lista}', para votação majoritária não é válida. "
             )
-        return Counter(lista).most_common(1)[0][0]
-        
+        try: 
+            return Counter(lista).most_common(1)[0][0]
+        except TypeError as erro:
+            raise DadoInvalidoError(
+                "Os elementos para votação majoritária devem ser iteráveis"
+            ) from erro
     #Verifica se os dados estão corretos, se o tamanho de X e y são iguais.
     def _validar_dados_treino(self, X: list[list[float]], y: list[Any]):
         try: 
