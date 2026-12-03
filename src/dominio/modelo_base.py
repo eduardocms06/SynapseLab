@@ -131,6 +131,7 @@ class ModeloBase(IModelo):
             )
 
         self._n_features = qtd_features
+        
     def _validar_dados_predicao(self, x: list[list[float]]) -> None:
         qtd_features = self._validar_matriz(x, "x")
 
