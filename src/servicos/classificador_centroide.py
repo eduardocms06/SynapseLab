@@ -1,18 +1,36 @@
 from src.dominio.modelo_base import ModeloBase
-import math
+from src.dominio.estrategia import IEstrategiaDistancia  # Importa a interface Strategy
+from src.servicos.distancia_euclidiana import DistanciaEuclidiana  # Importa a estratégia padrão de distância euclidiana
 from typing import Any
-from src.excecoes import DadoInvalidoError, HiperparametroInvalidoError
+from src.excecoes import DadoInvalidoError
 class ClassificadorCentroide(ModeloBase):
     """Calcula o ponto médio de uma classe, por exemplo, se Gato tem duas amostras: [2.0, 10.0] e [4.0, 20.0]
         O centroide de Gato é a média de cada coluna [3.0, 15.0]"""
     
-    def __init__(self, nome= "Classificador Centroide"):
+    def __init__(self, nome="Classificador Centroide", estrategia: IEstrategiaDistancia | None = None):
         super().__init__(nome)
+        self.estrategia = estrategia if estrategia is not None else DistanciaEuclidiana()  # Define a estratégia informada ou usa a Euclidiana como padrão
         self.__centroides = {}
         
     @property
     def centroide(self) -> dict[Any, list[float]]:
         return self.__centroides
+
+    @property
+    def estrategia(self) -> IEstrategiaDistancia:
+        """Retorna a estratégia de cálculo de distância configurada no modelo."""
+        return self.__estrategia  # Devolve a estratégia atual armazenada no atributo privado
+
+    @estrategia.setter
+    def estrategia(self, valor: IEstrategiaDistancia) -> None:
+        """Valida e define a estratégia de distância do classificador Centroide."""
+        if not isinstance(valor, IEstrategiaDistancia):  # Garante que o objeto implementa a interface IEstrategiaDistancia
+            raise DadoInvalidoError("A estratégia deve implementar a interface IEstrategiaDistancia.")  # Lança erro se a estratégia for inválida
+        self.__estrategia = valor  # Atualiza a estratégia de distância usada nas previsões
+
+    def definir_estrategia(self, estrategia: IEstrategiaDistancia) -> None:
+        """Permite trocar a estratégia de distância em tempo de execução (padrão Strategy)."""
+        self.estrategia = estrategia  # Reutiliza o setter para validar e aplicar a nova estratégia
     
     def __calcular_centroides(self, amostras: list[list[float]]) -> list[float]:    
         """ '*amostras' é equivalente a: (2.0, 4.0) e (10.0, 20.0) de [[2.0, 10.0], [4.0, 20.0]]
@@ -27,7 +45,7 @@ class ClassificadorCentroide(ModeloBase):
                 media = sum(coluna) / len(coluna)
                 ponto_centroide.append(media)
         except TypeError as erro:
-            raise DadoInvalidoError("O valor passado em 'amostra' deve ser apenas valores numéricos")
+            raise DadoInvalidoError("O valor passado em 'amostra' deve ser apenas valores numéricos") from erro  # Preserva a exceção original com from erro
         
         return ponto_centroide
     
@@ -49,21 +67,15 @@ class ClassificadorCentroide(ModeloBase):
         
     def prever(self, x: list[list[float]]) -> list[Any]:
         self._garantir_treinado()
+        self._validar_dados_predicao(x)  # Valida matriz numérica não vazia e compatibilidade de atributos com o treino
         
         previsoes = []
         for amostra in x:
             
             distancia_amostra = []
-            for classe, ponto_centroide in self.__centroides.items():                       #Anda por cada classe e ponto_centroide calculado dentro de self.__centroides
-                
-                resultados = []
-                #Calcula as distâncias entre a amostra e o ponto_centroide
-                for a, b in zip(amostra, ponto_centroide):
-                    resultados.append((a-b)**2)
-                    
-                soma = sum(resultados)
-                #Adiciona a tupla (distancia, classe) dentro da lista de distancia da amostra
-                distancia_amostra.append((math.sqrt(soma), classe))
+            for classe, ponto_centroide in self.__centroides.items():                       #Anda por cada classe e ponto_centroide calculado dentro de self.__centroide
+                distancia = self.__estrategia.calcular(amostra, ponto_centroide)  # Calcula a distância usando a estratégia configurada (Strategy)
+                distancia_amostra.append((distancia, classe))  # Adiciona a tupla (distancia, classe) dentro da lista de distâncias da amostra
             
             menor_par = min(distancia_amostra)
             previsoes.append(menor_par[1])

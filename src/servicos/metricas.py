@@ -10,6 +10,8 @@ class Metrica:
     
     @staticmethod
     def _validar_listas(y_real: list, y_pred: list) -> None:
+        if isinstance(y_real, (str, bytes, set, dict)) or isinstance(y_pred, (str, bytes, set, dict)):                                      # Rejeita textos, conjuntos e dicionários que têm len() mas não são listas ordenadas de rótulos
+            raise DadoInvalidoError("As entradas 'y_real' e 'y_pred' devem ser listas ou tuplas válidas.")                                  # Lança erro semântico para tipos inadequados
         try:
             qtd_real = len(y_real)
             qtd_pred = len(y_pred)
@@ -107,8 +109,8 @@ class Metrica:
         try:
             #Obtém todas as classes únicas e ordenadas
             classes = sorted(set(y_real) | set(y_pred))
-        except TypeError as erro:
-            DadoInvalidoError(f"Os dados inseridos em 'y_real' e 'y_pred' devem ser imutáveis e comparaveis entre si.")
+        except TypeError as erro:                                                                                                                           # Captura erro quando há elementos não incompatíveis na ordenação
+            raise DadoInvalidoError(f"Os dados inseridos em 'y_real' e 'y_pred' devem ser hasháveis e comparáveis entre si.") from erro                     # Lança a exceção preservando a causa original
         
             
         #Prepara a estrutura da matriz com um dicionário de dicionário preenchendo todas as combinações possíveis entre reais e preditas com 0
