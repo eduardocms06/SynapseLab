@@ -8,8 +8,10 @@ class ClassificadorRegras(ModeloBase):
     
     def __init__(self, nome = "Classificador por Regras", limiar=None, indice_corte=0):
         super().__init__(nome)
-        if isinstance(indice_corte, bool) or indice_corte < 0 or not (isinstance(indice_corte, int)):
+        if isinstance(indice_corte, bool) or not isinstance(indice_corte, int) or indice_corte < 0:  # Valida tipo antes de comparar valor para evitar TypeError
             raise HiperparametroInvalidoError(f"O valor {indice_corte} passado para o índice de corte deve ser inteiro maior ou igual a 0")
+        if limiar is not None and (isinstance(limiar, bool) or not isinstance(limiar, (int, float))):  # Garante que o limiar, quando informado, seja numérico e não booleano
+            raise HiperparametroInvalidoError(f"O limiar '{limiar}' deve ser um valor numérico ou None.")  # Lança erro de hiperparâmetro para limiar inválido
             
         self.__limiar = limiar
         self.__indice_corte = indice_corte
@@ -81,8 +83,7 @@ class ClassificadorRegras(ModeloBase):
             para cada amostra recebida"""
         
         self._garantir_treinado()
-        if not x:
-            raise DadoInvalidoError("Os dados para previsão 'x' não devem estar vazios")
+        self._validar_dados_predicao(x)  # Valida se x é uma matriz numérica não vazia e com o mesmo número de colunas do treino
         predicoes = []
         try: 
             for amostra in x:
@@ -93,7 +94,7 @@ class ClassificadorRegras(ModeloBase):
                 else:
                     predicoes.append(self.__classe_abaixo)
         except IndexError as erro:
-            raise DadoInvalidoError(f"O parâmetro passado em indice_corte {self.__indice_corte} está fora dos limites das colunas")
+            raise DadoInvalidoError(f"O parâmetro passado em indice_corte {self.__indice_corte} está fora dos limites das colunas") from erro  # Preserva a exceção original com from erro
                 
         return predicoes
         
