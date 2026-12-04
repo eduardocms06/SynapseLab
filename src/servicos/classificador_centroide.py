@@ -1,5 +1,6 @@
 from src.dominio.modelo_base import ModeloBase
-from src.dominio.estrategia import IEstrategiaDistancia, DistanciaEuclidiana  # Importa a interface Strategy e a estratégia padrão
+from src.dominio.estrategia import IEstrategiaDistancia  # Importa a interface Strategy
+from src.servicos.distancia_euclidiana import DistanciaEuclidiana  # Importa a estratégia padrão de distância euclidiana
 from typing import Any
 from src.excecoes import DadoInvalidoError
 class ClassificadorCentroide(ModeloBase):
