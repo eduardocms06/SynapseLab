@@ -7,3 +7,10 @@ resultados/
 
 # Scripts temporarios de demonstracao
 /teste_*.py
+.venv/
+venv/
+env/
+.env/
+__pycache__/
+*.py[cod]
+*$py.class
