@@ -21,6 +21,22 @@ class ClassificadorKNN(ModeloBase):
         if not isinstance(valor, int) or (valor <= 0):
             raise HiperparametroInvalidoError("K deve ser um número inteiro positivo.")
         self.__k = valor
+
+    @property
+    def estrategia(self) -> IEstrategiaDistancia:
+        """Retorna a estratégia de cálculo de distância configurada no modelo."""
+        return self.__estrategia            # Devolve a estratégia atual armazenada no atributo privado
+
+    @estrategia.setter
+    def estrategia(self, valor: IEstrategiaDistancia) -> None:
+        """Valida e define a estratégia de distância do algoritmo KNN."""
+        if not isinstance(valor, IEstrategiaDistancia):                             # Garante que o objeto segue o contrato da interface IEstrategiaDistancia
+            raise DadoInvalidoError("A estratégia deve implementar a interface IEstrategiaDistancia.")          # Lança erro se não for uma estratégia válida
+        self.__estrategia = valor                                                                               # Atualiza a estratégia de distância usada nas previsões
+
+    def definir_estrategia(self, estrategia: IEstrategiaDistancia) -> None:
+        """Permite trocar a estratégia de distância em tempo de execução (padrão Strategy)."""
+        self.estrategia = estrategia  # Reutiliza o setter para validar e aplicar a nova estratégia
         
     #Obs: Foi utilizado IA nessa parte para auxiliar na construção dos métodos de treino, previsão e calculo da distância euclidiana.
     
