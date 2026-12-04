@@ -2,7 +2,7 @@ from src.dominio.modelo_base import ModeloBase
 from src.dominio.estrategia import IEstrategiaDistancia  # Importa a interface Strategy
 from src.servicos.distancia_euclidiana import DistanciaEuclidiana  # Importa a estratégia padrão de distância euclidiana
 from typing import Any
-from src.excecoes import HiperparametroInvalidoError, DadoInvalidoError
+from src.excecoes import HiperparametroInvalidoError, DadoInvalidoError, DimensoesIncompativeisError
 class ClassificadorKNN(ModeloBase):
     def __init__(self, nome="ClassificadorKNN", k=3, estrategia: IEstrategiaDistancia | None = None):
         super().__init__(nome)
@@ -65,6 +65,8 @@ class ClassificadorKNN(ModeloBase):
         resultados = []
         for amostras in x:                                                          #Pega as amostras em X para fazer os cálculos necessários de previsão da IA
             lista_de_pares = []
+            if len(amostras) != len(self.__x_treino[0]):
+                raise DimensoesIncompativeisError(f"O tamanho das dimensões não são equivalentes")
             for indice, ponto_de_treino in enumerate(self.__x_treino):
                 dist = self.__estrategia.calcular(amostras, ponto_de_treino)  # Delega o cálculo da distância para a estratégia configurada (Strategy)
                 lista_de_pares.append((dist, indice))
