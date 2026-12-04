@@ -30,6 +30,7 @@ class ModeloBase(IModelo):
             )
         self._treinado = False
         self._nome = nome
+        self._n_features = None                                     # Armazena a quantidade de atributos (colunas) aprendida no treino
         
     #Leitura dos parâmetros    
     @property    
@@ -45,7 +46,7 @@ class ModeloBase(IModelo):
         return self._nome
     
     def _validar_matriz(self, matriz: list[list[float]], nome_parametro: str) -> int:
-        if isinstance(matriz, (str)):
+        if isinstance(matriz, (str, bytes)):                            # Rejeita strings ou bytes antes de medir len()
             raise DadoInvalidoError(
                 f"O parâmetro '{nome_parametro}' deve ser uma matriz de amostras, não uma string"
             )
@@ -108,7 +109,7 @@ class ModeloBase(IModelo):
             return Counter(lista).most_common(1)[0][0]
         except TypeError as erro:
             raise DadoInvalidoError(
-                "Os elementos para votação majoritária devem ser iteráveis"
+                "Os elementos para votação majoritária devem ser hasháveis."                # Counter exige elementos imutáveis
             ) from erro
     #Verifica se os dados estão corretos, se o tamanho de X e y são iguais.
     def _validar_dados_treino(self, X: list[list[float]], y: list[Any]):
