@@ -1,10 +1,13 @@
 from src.dominio.modelo_base import ModeloBase
-import math
+from src.dominio.estrategia import IEstrategiaDistancia  # Importa a interface Strategy
+from src.servicos.distancia_euclidiana import DistanciaEuclidiana  # Importa a estratégia padrão de distância euclidiana
 from typing import Any
+from src.excecoes import HiperparametroInvalidoError, DadoInvalidoError
 class ClassificadorKNN(ModeloBase):
-    def __init__(self,nome = "ClassificadorKNN", k = 3):
+    def __init__(self, nome="ClassificadorKNN", k=3, estrategia: IEstrategiaDistancia | None = None):
         super().__init__(nome)
         self.k = k                                      #Quantidade de vizinhos a serem lidos
+        self.estrategia = estrategia if estrategia is not None else DistanciaEuclidiana()  # Define a estratégia informada ou usa a Euclidiana como padrão
         self.__x_treino = None                          #Dados de treino guardados
         self.__y_treino = None                          #Rótulos de treinos guardados
         
@@ -16,25 +19,37 @@ class ClassificadorKNN(ModeloBase):
     @k.setter
     def k(self, valor: int) -> None:
         """ Verificação se o valor de K definido é válido antes de sua instanciação."""
-        if not isinstance(valor, int) or valor <= 0:
-            raise ValueError("K deve ser um número inteiro positivo.")
+            
+        if isinstance(valor, bool) or not isinstance(valor, int) or (valor <= 0):  # Rejeita booleanos, não inteiros e valores menores ou iguais a zero
+            raise HiperparametroInvalidoError("K deve ser um número inteiro positivo.")
         self.__k = valor
+
+    @property
+    def estrategia(self) -> IEstrategiaDistancia:
+        """Retorna a estratégia de cálculo de distância configurada no modelo."""
+        return self.__estrategia            # Devolve a estratégia atual armazenada no atributo privado
+
+    @estrategia.setter
+    def estrategia(self, valor: IEstrategiaDistancia) -> None:
+        """Valida e define a estratégia de distância do algoritmo KNN."""
+        if not isinstance(valor, IEstrategiaDistancia):                             # Garante que o objeto segue o contrato da interface IEstrategiaDistancia
+            raise DadoInvalidoError("A estratégia deve implementar a interface IEstrategiaDistancia.")          # Lança erro se não for uma estratégia válida
+        self.__estrategia = valor                                                                               # Atualiza a estratégia de distância usada nas previsões
+
+    def definir_estrategia(self, estrategia: IEstrategiaDistancia) -> None:
+        """Permite trocar a estratégia de distância em tempo de execução (padrão Strategy)."""
+        self.estrategia = estrategia  # Reutiliza o setter para validar e aplicar a nova estratégia
         
     #Obs: Foi utilizado IA nessa parte para auxiliar na construção dos métodos de treino, previsão e calculo da distância euclidiana.
     
     def treinar(self, X: list[list[float]], y: list[Any]) -> None:
         self._validar_dados_treino(X, y)
+        if self.__k > len(X):
+            raise HiperparametroInvalidoError(f"Não há vizinhos suficientes: k ({self.k}) é maior que a quantidade de amostras ({len(X)}).")  # Usa exceção de hiperparâmetro e exibe apenas o tamanho de X
+        
         self.__x_treino = X
         self.__y_treino = y
         self._treinado = True
-    
-    def __calcular_distancia_euclidiana(self, p1: list[float], p2: list[float]) -> float:
-        """Distância euclidiana é a distância entre dois pontos no espaço através de uma linha reta"""
-        resultados = []
-        for a, b in zip(p1, p2):
-            resultados.append((a - b) ** 2)
-        soma = sum(resultados)
-        return math.sqrt(soma)
        
     @property
     def qtd_amostras_treinadas(self) -> int:
@@ -46,13 +61,12 @@ class ClassificadorKNN(ModeloBase):
     def prever(self, x: list[list[float]]) -> list[Any]:
         #Chama o método da classe mãe para fazer a verificação
         self._garantir_treinado()
-        
+        self._validar_dados_predicao(x)  # Valida matriz numérica não vazia e compatibilidade de atributos com o treino
         resultados = []
         for amostras in x:                                                          #Pega as amostras em X para fazer os cálculos necessários de previsão da IA
-
             lista_de_pares = []
             for indice, ponto_de_treino in enumerate(self.__x_treino):
-                dist = self.__calcular_distancia_euclidiana(amostras, ponto_de_treino)
+                dist = self.__estrategia.calcular(amostras, ponto_de_treino)  # Delega o cálculo da distância para a estratégia configurada (Strategy)
                 lista_de_pares.append((dist, indice))
             
             distancia_ordenada = sorted(lista_de_pares, key=lambda par: par[0])     #Ordena os pares, para poder fazer com que as distância mais próximas sejam vizinhas.
