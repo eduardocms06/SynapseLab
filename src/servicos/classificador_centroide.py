@@ -1,13 +1,14 @@
 from src.dominio.modelo_base import ModeloBase
-import math
+from src.dominio.estrategia import IEstrategiaDistancia, DistanciaEuclidiana  # Importa a interface Strategy e a estratégia padrão
 from typing import Any
-from src.excecoes import DadoInvalidoError, HiperparametroInvalidoError
+from src.excecoes import DadoInvalidoError
 class ClassificadorCentroide(ModeloBase):
     """Calcula o ponto médio de uma classe, por exemplo, se Gato tem duas amostras: [2.0, 10.0] e [4.0, 20.0]
         O centroide de Gato é a média de cada coluna [3.0, 15.0]"""
     
-    def __init__(self, nome= "Classificador Centroide"):
+    def __init__(self, nome="Classificador Centroide", estrategia: IEstrategiaDistancia | None = None):
         super().__init__(nome)
+        self.estrategia = estrategia if estrategia is not None else DistanciaEuclidiana()  # Define a estratégia informada ou usa a Euclidiana como padrão
         self.__centroides = {}
         
     @property
@@ -43,7 +44,7 @@ class ClassificadorCentroide(ModeloBase):
                 media = sum(coluna) / len(coluna)
                 ponto_centroide.append(media)
         except TypeError as erro:
-            raise DadoInvalidoError("O valor passado em 'amostra' deve ser apenas valores numéricos")
+            raise DadoInvalidoError("O valor passado em 'amostra' deve ser apenas valores numéricos") from erro  # Preserva a exceção original com from erro
         
         return ponto_centroide
     
@@ -65,6 +66,7 @@ class ClassificadorCentroide(ModeloBase):
         
     def prever(self, x: list[list[float]]) -> list[Any]:
         self._garantir_treinado()
+        self._validar_dados_predicao(x)  # Valida matriz numérica não vazia e compatibilidade de atributos com o treino
         
         previsoes = []
         for amostra in x:
