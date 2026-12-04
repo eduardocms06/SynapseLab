@@ -70,16 +70,9 @@ class ClassificadorCentroide(ModeloBase):
         for amostra in x:
             
             distancia_amostra = []
-            for classe, ponto_centroide in self.__centroides.items():                       #Anda por cada classe e ponto_centroide calculado dentro de self.__centroides
-                
-                resultados = []
-                #Calcula as distâncias entre a amostra e o ponto_centroide
-                for a, b in zip(amostra, ponto_centroide):
-                    resultados.append((a-b)**2)
-                    
-                soma = sum(resultados)
-                #Adiciona a tupla (distancia, classe) dentro da lista de distancia da amostra
-                distancia_amostra.append((math.sqrt(soma), classe))
+            for classe, ponto_centroide in self.__centroides.items():                       #Anda por cada classe e ponto_centroide calculado dentro de self.__centroide
+                distancia = self.__estrategia.calcular(amostra, ponto_centroide)  # Calcula a distância usando a estratégia configurada (Strategy)
+                distancia_amostra.append((distancia, classe))  # Adiciona a tupla (distancia, classe) dentro da lista de distâncias da amostra
             
             menor_par = min(distancia_amostra)
             previsoes.append(menor_par[1])
