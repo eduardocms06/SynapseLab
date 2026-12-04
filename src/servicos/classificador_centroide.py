@@ -13,6 +13,22 @@ class ClassificadorCentroide(ModeloBase):
     @property
     def centroide(self) -> dict[Any, list[float]]:
         return self.__centroides
+
+    @property
+    def estrategia(self) -> IEstrategiaDistancia:
+        """Retorna a estratégia de cálculo de distância configurada no modelo."""
+        return self.__estrategia  # Devolve a estratégia atual armazenada no atributo privado
+
+    @estrategia.setter
+    def estrategia(self, valor: IEstrategiaDistancia) -> None:
+        """Valida e define a estratégia de distância do classificador Centroide."""
+        if not isinstance(valor, IEstrategiaDistancia):  # Garante que o objeto implementa a interface IEstrategiaDistancia
+            raise DadoInvalidoError("A estratégia deve implementar a interface IEstrategiaDistancia.")  # Lança erro se a estratégia for inválida
+        self.__estrategia = valor  # Atualiza a estratégia de distância usada nas previsões
+
+    def definir_estrategia(self, estrategia: IEstrategiaDistancia) -> None:
+        """Permite trocar a estratégia de distância em tempo de execução (padrão Strategy)."""
+        self.estrategia = estrategia  # Reutiliza o setter para validar e aplicar a nova estratégia
     
     def __calcular_centroides(self, amostras: list[list[float]]) -> list[float]:    
         """ '*amostras' é equivalente a: (2.0, 4.0) e (10.0, 20.0) de [[2.0, 10.0], [4.0, 20.0]]
