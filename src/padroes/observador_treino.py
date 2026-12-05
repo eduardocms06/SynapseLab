@@ -1,4 +1,5 @@
 """Interface e observadores de eventos de treinamento (padrao Observer)."""
+from src.excecoes import HiperparametroInvalidoError
 from abc import ABC, abstractmethod
 from copy import deepcopy
 import threading
@@ -74,11 +75,11 @@ class MonitorParadaAntecipada(IObservadorTreino):
     # Valida as regras de parada e inicializa o estado de monitoramento.
     def __init__(self, paciencia=3, melhoria_minima=0.0, acuracia_alvo=None):
         if type(paciencia) is not int or paciencia < 1:
-            raise ValueError("paciencia deve ser um inteiro positivo.")
+            raise HiperparametroInvalidoError("paciencia deve ser um inteiro positivo.")
         if not 0 <= melhoria_minima <= 1:
-            raise ValueError("melhoria_minima deve estar entre 0 e 1.")
+            raise HiperparametroInvalidoError("melhoria_minima deve estar entre 0 e 1.")
         if acuracia_alvo is not None and not 0 <= acuracia_alvo <= 1:
-            raise ValueError("acuracia_alvo deve estar entre 0 e 1.")
+            raise HiperparametroInvalidoError("acuracia_alvo deve estar entre 0 e 1.")
         self.__paciencia = paciencia
         self.__melhoria_minima = melhoria_minima
         self.__acuracia_alvo = acuracia_alvo
