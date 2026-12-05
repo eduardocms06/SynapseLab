@@ -3,6 +3,10 @@ import threading
 import time
 from copy import deepcopy
 
+from src.excecoes import (
+    SynapseLabError, DadoInvalidoError, DimensoesIncompativeisError,
+    HiperparametroInvalidoError,
+)
 from src.dominio.resultado_execucao import ResultadoExecucao
 from src.padroes.configuracao_global import ConfiguracaoGlobal
 from src.servicos.metricas import Metrica
@@ -32,7 +36,7 @@ class HistoricoExecucao:
     def registrar(self, resultado):
         """Registra um ResultadoExecucao; aceita dicts legados por compatibilidade."""
         if not isinstance(resultado, (ResultadoExecucao, dict)):
-            raise TypeError("O registro deve ser um ResultadoExecucao ou dict.")
+            raise DadoInvalidoError("O registro deve ser um ResultadoExecucao ou dict.")
         with self.__trava:
             self.__registros.append(deepcopy(resultado))
 
@@ -79,7 +83,7 @@ class AvaliadorConcorrente:
         if max_workers is None:
             max_workers = ConfiguracaoGlobal().max_workers
         if type(max_workers) is not int or max_workers < 1:
-            raise ValueError("max_workers deve ser inteiro positivo.")
+            raise HiperparametroInvalidoError("max_workers deve ser inteiro positivo.")
         self.__max_workers = max_workers
         self.__trava = threading.Lock()
 
@@ -94,8 +98,10 @@ class AvaliadorConcorrente:
         # Confere a consistencia dos conjuntos de treino e teste.
         X_treino, y_treino = dados_treino
         X_teste, y_teste = dados_teste
-        if not X_treino or not X_teste or len(X_treino) != len(y_treino) or len(X_teste) != len(y_teste):
-            raise ValueError("Dados de treino ou teste invalidos.")
+        if not X_treino or not X_teste:
+            raise DadoInvalidoError("Dados de treino ou teste vazios.")
+        if len(X_treino) != len(y_treino) or len(X_teste) != len(y_teste):
+            raise DimensoesIncompativeisError("A quantidade de amostras e rotulos deve ser igual.")
 
         # Treina uma copia do modelo e mede o tempo de execucao.
         modelo_independente = deepcopy(modelo)
@@ -106,7 +112,7 @@ class AvaliadorConcorrente:
         # Usa a classe Metrica da main para calcular os indicadores de avaliacao.
         previsoes = list(previsoes)
         if len(previsoes) != len(y_teste):
-            raise ValueError("O modelo retornou uma quantidade incorreta de previsoes.")
+            raise DimensoesIncompativeisError("O modelo retornou uma quantidade incorreta de previsoes.")
         acuracia = Metrica.calcular_acuracia(y_teste, previsoes)
         matriz = Metrica.matriz_confusao(y_teste, previsoes)
         classes = list(dict.fromkeys(list(y_teste) + previsoes))
@@ -168,6 +174,8 @@ class AvaliadorConcorrente:
                 thread.join()
         # Repassa falhas das threads para quem solicitou a avaliacao.
         if erros:
+            if isinstance(erros[0], SynapseLabError):
+                raise erros[0]
             raise RuntimeError("Falha em uma ou mais avaliacoes concorrentes.") from erros[0]
 
     # Prepara uma tarefa independente para cada modelo recebido.
@@ -194,7 +202,7 @@ class AvaliadorConcorrente:
         # Recebe as amostras e valida a quantidade de folds.
         X, y = dados_arrays if dados_arrays is not None else obter_arrays(dataset)
         if type(k_folds) is not int or not 2 <= k_folds <= len(X):
-            raise ValueError("k_folds deve estar entre 2 e a quantidade de amostras.")
+            raise HiperparametroInvalidoError("k_folds deve estar entre 2 e a quantidade de amostras.")
         tarefas = []
         # Separa treino e teste de cada fold antes de criar as tarefas.
         for i in range(k_folds):
@@ -223,8 +231,10 @@ def obter_arrays(dataset):
         X, y = list(dataset.amostras), list(dataset.rotulos)
     except AttributeError as erro:
         raise TypeError("Dataset deve disponibilizar .amostras e .rotulos.") from erro
-    if not X or len(X) != len(y):
-        raise ValueError("Dataset vazio ou inconsistente.")
+    if not X:
+        raise DadoInvalidoError("Dataset vazio.")
+    if len(X) != len(y):
+        raise DimensoesIncompativeisError("Dataset com quantidades diferentes de amostras e rotulos.")
     return X, y
 
 
@@ -261,7 +271,7 @@ def executar_treinamentos(valores_k, tarefa_treinamento, historico=None, *,
     if max_workers is None:
         max_workers = len(valores_k) or 1
     if type(max_workers) is not int or max_workers < 1:
-        raise ValueError("max_workers deve ser inteiro positivo.")
+        raise HiperparametroInvalidoError("max_workers deve ser inteiro positivo.")
 
     # Executa cada treinamento, registra o resultado e comunica o evento.
     def executar_tarefa(k):
@@ -289,5 +299,7 @@ def executar_treinamentos(valores_k, tarefa_treinamento, historico=None, *,
         if erros:
             break
     if erros:
+        if isinstance(erros[0], SynapseLabError):
+            raise erros[0]
         raise RuntimeError("Um ou mais treinamentos falharam.") from erros[0]
     return historico

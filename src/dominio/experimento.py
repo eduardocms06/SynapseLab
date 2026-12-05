@@ -4,6 +4,7 @@ from copy import deepcopy
 from pathlib import Path
 import threading
 
+from src.excecoes import DadoInvalidoError, DimensoesIncompativeisError, HiperparametroInvalidoError
 from src.persistencia.armazenamento import PersistenciaCSV, PersistenciaJSON
 from src.padroes.configuracao_global import ConfiguracaoGlobal
 from src.padroes.observador_treino import IObservadorTreino
@@ -43,18 +44,18 @@ class Experimento:
         # Mantem compatibilidade com a execucao antiga baseada em vetores e KNN.
         if self.__modo_legado:
             if not X_treino or not X_teste:
-                raise ValueError("Os conjuntos nao podem estar vazios.")
+                raise DadoInvalidoError("Os conjuntos nao podem estar vazios.")
             if len(X_treino) != len(y_treino) or len(X_teste) != len(y_teste):
-                raise ValueError("X e y possuem tamanhos diferentes.")
+                raise DimensoesIncompativeisError("X e y possuem tamanhos diferentes.")
             valores_k = tuple(valores_k)
             if not valores_k:
                 raise ValueError("Informe pelo menos um valor de K.")
             if any(type(k) is not int or k <= 0 or k % 2 == 0 or k > len(X_treino)
                    for k in valores_k):
-                raise ValueError("Valor de K invalido.")
+                raise HiperparametroInvalidoError("Valor de K invalido.")
             self.__dados_legados = (X_treino, y_treino, X_teste, y_teste, valores_k)
         elif dataset is None:
-            raise ValueError("Informe um Dataset para o experimento.")
+            raise DadoInvalidoError("Informe um Dataset para o experimento.")
 
     # Disponibiliza informacoes do experimento sem expor os atributos privados.
     @property
@@ -119,7 +120,7 @@ class Experimento:
     # Aceita apenas modelos com metodos de treinamento e previsao.
     def adicionar_modelo(self, modelo):
         if not callable(getattr(modelo, "treinar", None)) or not callable(getattr(modelo, "prever", None)):
-            raise TypeError("O modelo precisa ter treinar(X, y) e prever(X).")
+            raise DadoInvalidoError("O modelo precisa ter treinar(X, y) e prever(X).")
         self.__modelos.append(modelo)
 
     # Conserva a divisao obtida do Dataset para comparacoes justas entre execucoes.
@@ -143,9 +144,9 @@ class Experimento:
     # Organiza a avaliacao, escolhendo o modo sequencial ou concorrente.
     def _avaliar(self, concorrente):
         if self.__modo_legado:
-            raise RuntimeError("Use executar() para experimentos no formato antigo.")
+            raise DadoInvalidoError("Use executar() para experimentos no formato antigo.")
         if not self.__modelos:
-            raise ValueError("Adicione ao menos um modelo antes de executar.")
+            raise DadoInvalidoError("Adicione ao menos um modelo antes de executar.")
         # Limpa resultados e sinais de parada antes de cada execucao.
         self.__historico = HistoricoExecucao()
         self.__tempo_total = None

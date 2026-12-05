@@ -1,4 +1,5 @@
 """Representa a avaliacao de um modelo, incluindo metricas e duracao."""
+from src.excecoes import DadoInvalidoError
 from copy import deepcopy
 
 
@@ -9,11 +10,11 @@ class ResultadoExecucao:
     # Valida os valores e armazena os atributos de forma encapsulada.
     def __init__(self, nome, acuracia, tempo, detalhes=None):
         if not isinstance(nome, str) or not nome:
-            raise ValueError("Informe o nome do modelo.")
+            raise DadoInvalidoError("Informe o nome do modelo.")
         if not 0 <= acuracia <= 1:
-            raise ValueError("A acuracia precisa estar entre 0 e 1.")
+            raise DadoInvalidoError("A acuracia precisa estar entre 0 e 1.")
         if tempo < 0:
-            raise ValueError("O tempo nao pode ser negativo.")
+            raise DadoInvalidoError("O tempo nao pode ser negativo.")
         self.__nome_modelo = nome
         self.__acuracia = float(acuracia)
         self.__tempo_segundos = float(tempo)
