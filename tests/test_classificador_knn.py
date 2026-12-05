@@ -81,7 +81,7 @@ class TestClassificadorKNN(unittest.TestCase):
     def test_k_maior_que_quantidade_de_amostras(self):
         modelo = ClassificadorKNN(k=5)
 
-        with self.assertRaises(DadoInvalidoError):
+        with self.assertRaises(HiperparametroInvalidoError):
             modelo.treinar([[1, 2], [3, 4]], ["A", "B"])
 
     def test_prever_com_dados_vazios(self):
